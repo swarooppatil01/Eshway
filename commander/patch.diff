@@ -1,0 +1,88 @@
+diff --git a/test.sh b/test.sh
+new file mode 100755
+index 0000000..ef689fe
+--- /dev/null
++++ b/test.sh
+@@ -0,0 +1,15 @@
++#!/bin/bash
++set -e
++
++if [ "$1" == "base" ]; then
++    echo "Running base tests..."
++    # Run all tests EXCEPT the new one
++    npx jest --testPathIgnorePatterns tests/options.conflicts.conditional.test.js
++elif [ "$1" == "new" ]; then
++    echo "Running new tests..."
++    # Run ONLY the new one
++    npx jest tests/options.conflicts.conditional.test.js
++else
++    echo "Usage: ./test.sh [base|new]"
++    exit 1
++fi
+diff --git a/tests/options.conflicts.conditional.test.js b/tests/options.conflicts.conditional.test.js
+new file mode 100644
+index 0000000..9ee4566
+--- /dev/null
++++ b/tests/options.conflicts.conditional.test.js
+@@ -0,0 +1,61 @@
++const commander = require('../');
++
++describe('conditional option conflicts', () => {
++  test('should not throw when conflicting option is present but value does not match', () => {
++    const program = new commander.Command();
++    program
++      .exitOverride()
++      .configureOutput({ writeErr: () => {} })
++      .addOption(new commander.Option('--trigger <value>'))
++      .addOption(new commander.Option('--subject').conflicts({ option: 'trigger', value: 'bad' }));
++
++    expect(() => {
++      program.parse(['--trigger', 'good', '--subject'], { from: 'user' });
++    }).not.toThrow();
++  });
++
++  test('should throw when conflicting option is present and value matches', () => {
++    const program = new commander.Command();
++    program
++      .exitOverride() // We want to catch the error
++      .configureOutput({ writeErr: () => {} })
++      .addOption(new commander.Option('--trigger <value>'))
++      .addOption(new commander.Option('--subject').conflicts({ option: 'trigger', value: 'bad' }));
++
++    expect(() => {
++      program.parse(['--trigger', 'bad', '--subject'], { from: 'user' });
++    }).toThrow("error: option '--subject' cannot be used with option '--trigger <value>'");
++  });
++
++  test('should throw for existing simple conflicts (backward compatibility)', () => {
++    const program = new commander.Command();
++    program
++      .exitOverride()
++      .configureOutput({ writeErr: () => {} })
++      .addOption(new commander.Option('--simple'))
++      .addOption(new commander.Option('--subject').conflicts('simple'));
++
++    expect(() => {
++      program.parse(['--simple', '--subject'], { from: 'user' });
++    }).toThrow();
++  });
++
++  test('should handle multiple conditional conflicts correctly', () => {
++    const program = new commander.Command();
++    program
++      .exitOverride()
++      .configureOutput({ writeErr: () => {} })
++      .addOption(new commander.Option('--env <value>'))
++      .addOption(new commander.Option('--debug').conflicts({ option: 'env', value: 'production' }));
++
++    // Should pass
++    expect(() => {
++      program.parse(['--env', 'dev', '--debug'], { from: 'user' });
++    }).not.toThrow();
++
++    // Should fail
++    expect(() => {
++      program.parse(['--env', 'production', '--debug'], { from: 'user' });
++    }).toThrow();
++  });
++});
